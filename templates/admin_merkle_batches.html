@@ -1,0 +1,285 @@
+{% extends "base.html" %} {% block title %}Merkle Batch Management{% endblock %}
+{% block content %}
+<div class="container-fluid mt-4">
+  <h2><i class="fas fa-project-diagram"></i> Merkle Root Batch Management</h2>
+  <p class="text-muted">
+    Records are collected in batches. A Merkle tree is built from each batch and
+    only the Merkle Root (a single 32-byte hash) is anchored to Ethereum —
+    saving 99% in gas costs.
+  </p>
+
+  <!-- Stats Cards -->
+  <div class="row mb-4">
+    <div class="col-md-2">
+      <div class="card bg-primary text-white">
+        <div class="card-body text-center">
+          <h3>{{ batch_stats.total_committed_batches }}</h3>
+          <small>Committed Batches</small>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-2">
+      <div class="card bg-success text-white">
+        <div class="card-body text-center">
+          <h3>{{ batch_stats.total_batched_records }}</h3>
+          <small>Total Batched Records</small>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-2">
+      <div class="card bg-warning text-dark">
+        <div class="card-body text-center">
+          <h3>{{ batch_stats.pending_records }}</h3>
+          <small>Pending Records</small>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-2">
+      <div class="card bg-info text-white">
+        <div class="card-body text-center">
+          <h3>{{ batch_stats.ethereum_transactions_saved }}</h3>
+          <small>ETH Transactions Saved</small>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-2">
+      <div class="card bg-secondary text-white">
+        <div class="card-body text-center">
+          <h3>{{ batch_stats.batch_size_threshold }}</h3>
+          <small>Batch Size Threshold</small>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-2">
+      <div class="card bg-dark text-white">
+        <div class="card-body text-center">
+          <h3>
+            {{ (batch_stats.batch_time_threshold_seconds / 60) | int }} min
+          </h3>
+          <small>Time Threshold</small>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Force Commit -->
+  {% if batch_stats.pending_records > 0 %}
+  <div
+    class="alert alert-warning d-flex justify-content-between align-items-center"
+  >
+    <span>
+      <i class="fas fa-clock"></i>
+      <strong>{{ batch_stats.pending_records }}</strong> record(s) in pending
+      batch waiting for commit.
+    </span>
+    <form
+      method="POST"
+      action="{{ url_for('admin_force_commit_batch') }}"
+      class="d-inline"
+    >
+      <button
+        type="submit"
+        class="btn btn-warning btn-sm"
+        onclick="return confirm('Commit pending batch to Ethereum now?');"
+      >
+        <i class="fas fa-bolt"></i> Force Commit Now
+      </button>
+    </form>
+  </div>
+  {% endif %}
+
+  <!-- Pending Records -->
+  {% if pending_records %}
+  <div class="card mb-4">
+    <div class="card-header bg-warning text-dark">
+      <h5 class="mb-0">
+        <i class="fas fa-hourglass-half"></i> Pending Records (Not Yet
+        Committed)
+      </h5>
+    </div>
+    <div class="card-body">
+      <div class="table-responsive">
+        <table class="table table-sm table-striped">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Type</th>
+              <th>Patient ID</th>
+              <th>Patient Name</th>
+              <th>Added At</th>
+              <th>Individual TX</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for record in pending_records %}
+            <tr>
+              <td>{{ loop.index }}</td>
+              <td>
+                <span class="badge bg-info"
+                  >{{ record.record_type_category }}</span
+                >
+              </td>
+              <td>{{ record.patient_id }}</td>
+              <td>{{ record.patient_name }}</td>
+              <td>{{ record.added_to_batch_at }}</td>
+              <td><code>{{ record.individual_tx[:16] }}...</code></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Committed Batches -->
+  <div class="card mb-4">
+    <div class="card-header bg-success text-white">
+      <h5 class="mb-0">
+        <i class="fas fa-check-circle"></i> Committed Batches (On-Chain)
+      </h5>
+    </div>
+    <div class="card-body">
+      {% if committed_batches %}
+      <div class="table-responsive">
+        <table class="table table-striped">
+          <thead>
+            <tr>
+              <th>Batch ID</th>
+              <th>Type</th>
+              <th>Records</th>
+              <th>Merkle Root</th>
+              <th>ETH Transaction</th>
+              <th>Committed At</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for batch in committed_batches | reverse %}
+            <tr>
+              <td><strong>#{{ batch.batch_id }}</strong></td>
+              <td>
+                <span class="badge bg-primary">{{ batch.batch_type }}</span>
+              </td>
+              <td>{{ batch.record_count }}</td>
+              <td>
+                <code title="{{ batch.merkle_root }}"
+                  >{{ batch.merkle_root[:20] }}...</code
+                >
+              </td>
+              <td><code>{{ batch.ethereum_tx[:20] }}...</code></td>
+              <td>{{ batch.committed_at }}</td>
+              <td>
+                <a
+                  href="{{ url_for('admin_view_batch', batch_id=batch.batch_id) }}"
+                  class="btn btn-sm btn-outline-primary"
+                >
+                  <i class="fas fa-eye"></i> View
+                </a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="text-muted text-center">No batches committed yet.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- On-Chain Batches (from Ethereum) -->
+  <div class="card mb-4">
+    <div class="card-header bg-dark text-white">
+      <h5 class="mb-0">
+        <i class="fab fa-ethereum"></i> On-Chain Merkle Roots (From Ethereum)
+      </h5>
+    </div>
+    <div class="card-body">
+      {% if on_chain_batches %}
+      <div class="table-responsive">
+        <table class="table table-sm table-dark">
+          <thead>
+            <tr>
+              <th>Batch ID</th>
+              <th>Merkle Root</th>
+              <th>Record Count</th>
+              <th>Type</th>
+              <th>Timestamp</th>
+              <th>Submitted By</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for batch in on_chain_batches %}
+            <tr>
+              <td>{{ batch.batch_id }}</td>
+              <td><code>{{ batch.merkle_root[:24] }}...</code></td>
+              <td>{{ batch.record_count }}</td>
+              <td>{{ batch.batch_type }}</td>
+              <td>{{ batch.timestamp }}</td>
+              <td><code>{{ batch.submitted_by[:10] }}...</code></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="text-muted text-center">No Merkle roots found on Ethereum.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- How It Works -->
+  <div class="card">
+    <div class="card-header">
+      <h5 class="mb-0">
+        <i class="fas fa-info-circle"></i> How Merkle Batching Works
+      </h5>
+    </div>
+    <div class="card-body">
+      <div class="row">
+        <div class="col-md-3 text-center">
+          <div class="p-3">
+            <i class="fas fa-file-medical fa-3x text-primary mb-2"></i>
+            <h6>1. Collect Records</h6>
+            <p class="small">
+              Records are added to a pending batch queue instead of individual
+              transactions.
+            </p>
+          </div>
+        </div>
+        <div class="col-md-3 text-center">
+          <div class="p-3">
+            <i class="fas fa-project-diagram fa-3x text-success mb-2"></i>
+            <h6>2. Build Merkle Tree</h6>
+            <p class="small">
+              Each record is hashed. Pairs are combined until a single Merkle
+              Root remains.
+            </p>
+          </div>
+        </div>
+        <div class="col-md-3 text-center">
+          <div class="p-3">
+            <i class="fab fa-ethereum fa-3x text-warning mb-2"></i>
+            <h6>3. Anchor Root</h6>
+            <p class="small">
+              Only the 32-byte Merkle Root is written to Ethereum — 1
+              transaction for N records.
+            </p>
+          </div>
+        </div>
+        <div class="col-md-3 text-center">
+          <div class="p-3">
+            <i class="fas fa-shield-alt fa-3x text-danger mb-2"></i>
+            <h6>4. Verify Anytime</h6>
+            <p class="small">
+              Any record can be proven genuine using a compact Merkle Proof (~10
+              hashes for 1000 records).
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

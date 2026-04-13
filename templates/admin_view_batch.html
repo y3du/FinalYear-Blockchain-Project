@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}Batch #{{ batch.batch_id }} Details{% endblock %}
+{% block content %}
+<div class="container-fluid mt-4">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{{ url_for('admin_merkle_batches') }}">Merkle Batches</a></li>
+            <li class="breadcrumb-item active">Batch #{{ batch.batch_id }}</li>
+        </ol>
+    </nav>
+
+    <h2><i class="fas fa-cube"></i> Batch #{{ batch.batch_id }} Details</h2>
+
+    <!-- Batch Info -->
+    <div class="card mb-4">
+        <div class="card-header bg-primary text-white">
+            <h5 class="mb-0">Batch Information</h5>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-6">
+                    <table class="table table-borderless">
+                        <tr><th>Batch ID:</th><td>{{ batch.batch_id }}</td></tr>
+                        <tr><th>Type:</th><td><span class="badge bg-info">{{ batch.batch_type }}</span></td></tr>
+                        <tr><th>Record Count:</th><td>{{ batch.record_count }}</td></tr>
+                        <tr><th>Committed At:</th><td>{{ batch.committed_at }}</td></tr>
+                    </table>
+                </div>
+                <div class="col-md-6">
+                    <table class="table table-borderless">
+                        <tr>
+                            <th>Merkle Root:</th>
+                            <td><code class="text-break">{{ batch.merkle_root }}</code></td>
+                        </tr>
+                        <tr>
+                            <th>Ethereum TX:</th>
+                            <td><code class="text-break">{{ batch.ethereum_tx }}</code></td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Merkle Tree Visualization -->
+    <div class="card mb-4">
+        <div class="card-header bg-success text-white">
+            <h5 class="mb-0"><i class="fas fa-project-diagram"></i> Merkle Tree Structure</h5>
+        </div>
+        <div class="card-body">
+            {% if batch.tree_data and batch.tree_data.tree %}
+                {% for level_idx in range(batch.tree_data.tree | length - 1, -1, -1) %}
+                <div class="mb-2">
+                    <strong>
+                        {% if level_idx == batch.tree_data.tree | length - 1 %}
+                            Root:
+                        {% elif level_idx == 0 %}
+                            Leaves (Records):
+                        {% else %}
+                            Level {{ level_idx }}:
+                        {% endif %}
+                    </strong>
+                    <div class="d-flex flex-wrap gap-1 mt-1">
+                        {% for node_hash in batch.tree_data.tree[level_idx] %}
+                        <code class="p-1 bg-light border rounded small">{{ node_hash[:12] }}...</code>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <p class="text-muted">Tree data not available.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Records in Batch -->
+    <div class="card mb-4">
+        <div class="card-header bg-dark text-white">
+            <h5 class="mb-0"><i class="fas fa-list"></i> Records in This Batch</h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-striped table-sm">
+                    <thead>
+                        <tr>
+                            <th>Index</th>
+                            <th>Type</th>
+                            <th>Patient ID</th>
+                            <th>Patient Name</th>
+                            <th>Timestamp</th>
+                            <th>Leaf Hash</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for record in batch.records %}
+                        <tr>
+                            <td>{{ loop.index0 }}</td>
+                            <td><span class="badge bg-info">{{ record.record_type_category }}</span></td>
+                            <td>{{ record.patient_id }}</td>
+                            <td>{{ record.patient_name }}</td>
+                            <td>{{ record.timestamp }}</td>
+                            <td>
+                                {% if batch.tree_data and batch.tree_data.leaves %}
+                                <code>{{ batch.tree_data.leaves[loop.index0][:16] }}...</code>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <a href="{{ url_for('admin_generate_proof', batch_id=batch.batch_id, record_index=loop.index0) }}" 
+                                   class="btn btn-sm btn-outline-success">
+                                    <i class="fas fa-certificate"></i> Generate Proof
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

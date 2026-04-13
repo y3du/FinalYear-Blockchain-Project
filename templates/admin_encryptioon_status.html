@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Encryption Status{% endblock %}
+{% block content %}
+<div class="container-fluid mt-4">
+    <h2><i class="fas fa-lock"></i> Data Encryption Status</h2>
+    <p class="text-muted">
+        Sensitive medical fields are encrypted using AES-256 (Fernet) before being stored on 
+        the Ethereum blockchain. This prevents casual reading of medical data from the chain.
+    </p>
+
+    <div class="row">
+        <div class="col-md-6">
+            <div class="card mb-4">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0">Encryption Configuration</h5>
+                </div>
+                <div class="card-body">
+                    <table class="table table-borderless">
+                        <tr>
+                            <th>Status:</th>
+                            <td>
+                                {% if enc_status.enabled %}
+                                <span class="badge bg-success"><i class="fas fa-check"></i> ENABLED</span>
+                                {% else %}
+                                <span class="badge bg-danger"><i class="fas fa-times"></i> DISABLED</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        <tr><th>Algorithm:</th><td>{{ enc_status.algorithm }}</td></tr>
+                        <tr><th>Key Source:</th><td><code>{{ enc_status.key_source }}</code></td></tr>
+                        <tr><th>Key File:</th><td><code>{{ enc_status.key_file }}</code></td></tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card mb-4">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">Encrypted Fields by Record Type</h5>
+                </div>
+                <div class="card-body">
+                    {% for record_type, fields in enc_status.sensitive_fields.items() %}
+                    <div class="mb-3">
+                        <h6>{{ record_type | replace('_', ' ') | title }}</h6>
+                        {% if fields %}
+                        <div class="d-flex flex-wrap gap-1">
+                            {% for field in fields %}
+                            <span class="badge bg-warning text-dark">
+                                <i class="fas fa-lock"></i> {{ field }}
+                            </span>
+                            {% endfor %}
+                        </div>
+                        {% else %}
+                        <span class="text-muted small">No sensitive fields (stored in plaintext)</span>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h5 class="mb-0"><i class="fas fa-info-circle"></i> Security Notes</h5>
+        </div>
+        <div class="card-body">
+            <ul>
+                <li><strong>What this achieves:</strong> Sensitive medical fields (diagnosis, report data, 
+                    test results) are encrypted before being written to Ethereum. Data on the blockchain 
+                    is not readable without the server's encryption key.</li>
+                <li><strong>Encryption model:</strong> Symmetric (AES-256). The server holds the key and 
+                    can decrypt all records. This is encryption at rest.</li>
+                <li><strong>Backward compatibility:</strong> Records written before encryption was enabled 
+                    (without the <code>ENC:</code> prefix) are returned as-is without decryption.</li>
+                <li><strong>Future enhancement:</strong> Asymmetric encryption where only the patient holds 
+                    the decryption key (true SSI) is a future implementation requiring key management infrastructure.</li>
+                <li class="text-danger"><strong>IMPORTANT:</strong> Back up the encryption key file 
+                    (<code>{{ enc_status.key_file }}</code>). Losing it means permanent loss of access to 
+                    all encrypted data on the blockchain.</li>
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock %}

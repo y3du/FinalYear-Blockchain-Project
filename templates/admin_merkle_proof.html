@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}Merkle Proof{% endblock %}
+{% block content %}
+<div class="container-fluid mt-4">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{{ url_for('admin_merkle_batches') }}">Merkle Batches</a></li>
+            <li class="breadcrumb-item"><a href="{{ url_for('admin_view_batch', batch_id=batch.batch_id) }}">Batch #{{ batch.batch_id }}</a></li>
+            <li class="breadcrumb-item active">Merkle Proof</li>
+        </ol>
+    </nav>
+
+    <h2><i class="fas fa-certificate"></i> Merkle Proof</h2>
+    <p class="text-muted">
+        This proof demonstrates that the record is part of Batch #{{ batch.batch_id }} and has not 
+        been tampered with. The proof can be verified against the Merkle Root stored on Ethereum.
+    </p>
+
+    <div class="row">
+        <div class="col-md-6">
+            <!-- Record Details -->
+            <div class="card mb-4">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">Record Being Proved</h5>
+                </div>
+                <div class="card-body">
+                    {% if record %}
+                    <table class="table table-sm table-borderless">
+                        <tr><th>Type:</th><td>{{ record.record_type_category }}</td></tr>
+                        <tr><th>Patient ID:</th><td>{{ record.patient_id }}</td></tr>
+                        <tr><th>Patient Name:</th><td>{{ record.patient_name }}</td></tr>
+                        <tr><th>Timestamp:</th><td>{{ record.timestamp }}</td></tr>
+                        <tr><th>Record Index:</th><td>{{ proof.record_index }}</td></tr>
+                    </table>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <!-- Proof Details -->
+            <div class="card mb-4">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0">Proof Data</h5>
+                </div>
+                <div class="card-body">
+                    <table class="table table-sm table-borderless">
+                        <tr>
+                            <th>Leaf Hash:</th>
+                            <td><code class="text-break">{{ proof.leaf_hash }}</code></td>
+                        </tr>
+                        <tr>
+                            <th>Merkle Root:</th>
+                            <td><code class="text-break">{{ proof.root }}</code></td>
+                        </tr>
+                        <tr>
+                            <th>On-Chain Root:</th>
+                            <td><code class="text-break">{{ proof.merkle_root_on_chain }}</code></td>
+                        </tr>
+                        <tr>
+                            <th>Roots Match:</th>
+                            <td>
+                                {% if proof.root == proof.merkle_root_on_chain %}
+                                <span class="badge bg-success"><i class="fas fa-check"></i> YES — Verified</span>
+                                {% else %}
+                                <span class="badge bg-danger"><i class="fas fa-times"></i> NO — Mismatch!</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        <tr>
+                            <th>Proof Length:</th>
+                            <td>{{ proof.proof | length }} hash(es)</td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Proof Path -->
+    <div class="card mb-4">
+        <div class="card-header bg-dark text-white">
+            <h5 class="mb-0"><i class="fas fa-route"></i> Proof Path (Sibling Hashes)</h5>
+        </div>
+        <div class="card-body">
+            <p class="small text-muted">
+                These are the sibling hashes needed to reconstruct the path from the leaf to the root.
+                A verifier combines these with the record's hash in the specified order to reproduce the Merkle Root.
+            </p>
+            {% if proof.proof %}
+            <ol class="list-group list-group-numbered">
+                {% for step in proof.proof %}
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                    <div>
+                        <code>{{ step.hash }}</code>
+                    </div>
+                    <span class="badge bg-{{ 'primary' if step.position == 'right' else 'secondary' }}">
+                        {{ step.position }}
+                    </span>
+                </li>
+                {% endfor %}
+            </ol>
+            {% else %}
+            <p class="text-muted">Single record in batch — no siblings needed.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Verification Instructions -->
+    <div class="card">
+        <div class="card-header">
+            <h5 class="mb-0"><i class="fas fa-info-circle"></i> How to Verify This Proof</h5>
+        </div>
+        <div class="card-body">
+            <ol>
+                <li>Hash the record data using SHA-256 to get the <strong>leaf hash</strong>.</li>
+                <li>For each step in the proof path:
+                    <ul>
+                        <li>If position is <code>right</code>: concatenate <code>current_hash + sibling_hash</code></li>
+                        <li>If position is <code>left</code>: concatenate <code>sibling_hash + current_hash</code></li>
+                        <li>Hash the concatenated result with SHA-256</li>
+                    </ul>
+                </li>
+                <li>The final hash should equal the <strong>Merkle Root</strong> stored on Ethereum.</li>
+                <li>If it matches, the record is <strong>genuine and untampered</strong>.</li>
+            </ol>
+        </div>
+    </div>
+</div>
+{% endblock %}
